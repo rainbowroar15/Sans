@@ -1,0 +1,797 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Undertale Battle Simulator</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @font-face {
+            font-family: 'Determination';
+            src: url('https://fonts.cdnfonts.com/css/determination-mono-web') format('woff2');
+        }
+
+        body {
+            background-color: #000;
+            color: #fff;
+            font-family: 'Courier New', Courier, monospace;
+            margin: 0;
+            overflow: hidden;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            user-select: none;
+        }
+
+        #game-container {
+            width: 640px;
+            height: 480px;
+            position: relative;
+            border: 2px solid #fff;
+            background: #000;
+            transition: transform 0.5s ease-in-out;
+        }
+
+        #admin-panel {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            z-index: 100;
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+
+        .admin-row {
+            display: flex;
+            gap: 5px;
+        }
+
+        .admin-btn {
+            background: #444;
+            color: white;
+            padding: 4px 8px;
+            font-size: 10px;
+            border: 1px solid white;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+        
+        .admin-btn.active {
+            background: #008800;
+            border-color: #00ff00;
+        }
+
+        #move-selector {
+            background: #222;
+            color: white;
+            font-size: 10px;
+            border: 1px solid white;
+            padding: 2px;
+        }
+
+        #battle-box {
+            position: absolute;
+            bottom: 100px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 500px;
+            height: 140px;
+            border: 5px solid #fff;
+            background: #000;
+            overflow: hidden;
+            z-index: 10;
+            transition: transform 0.3s ease;
+        }
+
+        #soul {
+            width: 16px;
+            height: 16px;
+            position: absolute;
+            background: #f00;
+            clip-path: polygon(50% 0%, 100% 35%, 80% 100%, 50% 80%, 20% 100%, 0% 35%);
+            z-index: 20;
+            display: none;
+        }
+
+        #soul.blue {
+            background: #00f;
+        }
+
+        .ui-button {
+            width: 110px;
+            height: 42px;
+            border: 2px solid #e1702d;
+            color: #e1702d;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 20px;
+            cursor: pointer;
+        }
+
+        .ui-button.active {
+            border-color: #ffff00;
+            color: #ffff00;
+        }
+
+        #menu-container {
+            position: absolute;
+            bottom: 20px;
+            left: 0;
+            right: 0;
+            display: flex;
+            justify-content: space-around;
+            padding: 0 40px;
+        }
+
+        #dialogue-text {
+            padding: 20px;
+            font-size: 20px;
+            line-height: 1.4;
+            white-space: pre-wrap;
+        }
+
+        #stats {
+            position: absolute;
+            bottom: 70px;
+            left: 70px;
+            font-size: 18px;
+            display: flex;
+            gap: 20px;
+            align-items: center;
+        }
+
+        #hp-bar-container {
+            width: 80px;
+            height: 16px;
+            background: #f00;
+            display: inline-block;
+            position: relative;
+        }
+
+        #hp-bar-fill {
+            height: 100%;
+            background: #ff0;
+            width: 100%;
+            transition: width 0.3s ease;
+        }
+
+        #enemy-hp-container {
+            position: absolute;
+            top: 40px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 200px;
+            text-align: center;
+        }
+
+        #enemy-hp-bar {
+            width: 100%;
+            height: 12px;
+            background: #333;
+            border: 1px solid #fff;
+            margin-top: 5px;
+        }
+
+        #enemy-hp-fill {
+            height: 100%;
+            background: #0f0;
+            width: 100%;
+            transition: width 0.5s ease;
+        }
+
+        .enemy-sprite {
+            position: absolute;
+            top: 80px;
+            left: 50%;
+            transform: translateX(-50%);
+            text-align: center;
+        }
+
+        .bullet {
+            position: absolute;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            pointer-events: none;
+            z-index: 15;
+        }
+
+        .laser-warning {
+            position: absolute;
+            background: rgba(255, 0, 0, 0.4);
+            animation: flash 0.2s infinite;
+            z-index: 5;
+        }
+
+        .laser-beam {
+            position: absolute;
+            background: #fff;
+            box-shadow: 0 0 15px #fff;
+            z-index: 15;
+        }
+
+        @keyframes flash {
+            0%, 100% { opacity: 0.4; }
+            50% { opacity: 0.8; }
+        }
+
+        #timing-box {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 400px;
+            height: 80px;
+            border: 3px solid #fff;
+            background: #000;
+            display: none;
+            z-index: 30;
+        }
+
+        #timing-target {
+            position: absolute;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 40px;
+            height: 100%;
+            background: rgba(0, 255, 255, 0.3);
+            border-left: 2px solid #0ff;
+            border-right: 2px solid #0ff;
+        }
+
+        #timing-slider {
+            position: absolute;
+            left: 0;
+            width: 10px;
+            height: 100%;
+            background: #fff;
+        }
+
+        @keyframes shake {
+            0% { transform: translate(2px, 2px); }
+            20% { transform: translate(-2px, -2px); }
+            40% { transform: translate(2px, -2px); }
+            60% { transform: translate(-2px, 2px); }
+            80% { transform: translate(2px, 2px); }
+            100% { transform: translate(0, 0); }
+        }
+
+        .missile-smoke {
+            position: absolute;
+            width: 6px;
+            height: 6px;
+            background: rgba(255, 255, 255, 0.5);
+            border-radius: 50%;
+            pointer-events: none;
+            z-index: 14;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="game-container">
+        <div id="admin-panel">
+            <div class="admin-row">
+                <button onclick="adminKill()" class="admin-btn">INSTA-KILL</button>
+                <button id="god-mode-btn" onclick="toggleGodMode()" class="admin-btn">GOD: OFF</button>
+            </div>
+            <div class="admin-row">
+                <span class="text-[8px] uppercase">Move Selector:</span>
+                <select id="move-selector" onchange="forceMove(this.value)">
+                    <option value="random">RANDOM</option>
+                </select>
+            </div>
+        </div>
+
+        <div id="enemy-hp-container">
+            <div id="enemy-name" class="text-sm">Froggit</div>
+            <div id="enemy-hp-bar"><div id="enemy-hp-fill"></div></div>
+        </div>
+
+        <div id="enemy-container" class="enemy-sprite">
+            <div id="enemy-visual" style="font-size: 80px;">🐸</div>
+        </div>
+
+        <div id="stats">
+            <span>FRISK</span>
+            <span>LV 1</span>
+            <span>HP</span>
+            <div id="hp-bar-container"><div id="hp-bar-fill"></div></div>
+            <span id="hp-text">20/20</span>
+        </div>
+
+        <div id="battle-box">
+            <div id="dialogue-text"></div>
+            <div id="soul"></div>
+            
+            <div id="timing-box">
+                <div id="timing-target"></div>
+                <div id="timing-slider"></div>
+            </div>
+        </div>
+
+        <div id="menu-container">
+            <div class="ui-button" id="btn-fight">FIGHT</div>
+            <div class="ui-button" id="btn-act">ACT</div>
+            <div class="ui-button" id="btn-item">ITEM</div>
+            <div class="ui-button" id="btn-mercy">MERCY</div>
+        </div>
+    </div>
+
+    <script>
+        const state = {
+            hp: 20,
+            maxHp: 20,
+            phase: 'INTRO', 
+            selectedButton: 0,
+            currentEnemyIndex: 0,
+            invincible: false,
+            godMode: false,
+            enemyMaxHp: 30,
+            enemyHp: 30,
+            soulMode: 'RED', 
+            velocityY: 0,
+            isJumping: false,
+            timingActive: false,
+            timingPos: 0,
+            timingDir: 1,
+            forcedMove: 'random',
+            boxRotation: 0
+        };
+
+        const enemies = [
+            { name: "Froggit", emoji: "🐸", hp: 30, desc: "Ribbit.", attacks: ["hop_attack", "fly_swarm"] },
+            { name: "Whimsun", emoji: "🦋", hp: 20, desc: "So sensitive.", attacks: ["butterfly_circle", "falling_tears"] },
+            { name: "Vegetoid", emoji: "🥕", hp: 50, desc: "A healthy snack.", attacks: ["carrot_trap", "vegetable_bounce"] },
+            { name: "Greater Dog", emoji: "🐕", hp: 100, desc: "Excited bark!", attacks: ["super_slow_bark", "dog_leap"] },
+            { name: "Sans", emoji: "💀", hp: 1, desc: "The easiest enemy.", attacks: ["bone_storm", "rounds_missile", "screen_rotate"] }
+        ];
+
+        const BOX = { w: 500, h: 140 };
+        const GRAVITY = 0.35;
+        const JUMP_STRENGTH = -8;
+        
+        const soul = document.getElementById('soul');
+        const dialogue = document.getElementById('dialogue-text');
+        const timingBox = document.getElementById('timing-box');
+        const timingSlider = document.getElementById('timing-slider');
+        const battleBox = document.getElementById('battle-box');
+        const moveSelector = document.getElementById('move-selector');
+        
+        let soulPos = { x: 250, y: 70 };
+        let bullets = [];
+        let keys = {};
+
+        function init() {
+            window.addEventListener('keydown', e => {
+                keys[e.code] = true;
+                if (state.phase === 'MENU') {
+                    if (e.code === 'ArrowLeft') state.selectedButton = (state.selectedButton + 3) % 4;
+                    if (e.code === 'ArrowRight') state.selectedButton = (state.selectedButton + 1) % 4;
+                    if (e.code === 'KeyZ' || e.code === 'Enter') selectAction();
+                    updateUI();
+                } else if (state.phase === 'START_TURN' || state.phase === 'AFTER_ATTACK') {
+                    if (e.code === 'KeyZ' || e.code === 'Enter') startEnemyTurn();
+                } else if (state.timingActive && (e.code === 'KeyZ' || e.code === 'Enter')) {
+                    resolveTimingAttack();
+                }
+            });
+            window.addEventListener('keyup', e => keys[e.code] = false);
+            setupEnemy();
+            gameLoop();
+        }
+
+        function forceMove(val) {
+            state.forcedMove = val;
+        }
+
+        function toggleGodMode() {
+            state.godMode = !state.godMode;
+            const btn = document.getElementById('god-mode-btn');
+            btn.innerText = `GOD: ${state.godMode ? 'ON' : 'OFF'}`;
+            btn.classList.toggle('active', state.godMode);
+            if (state.godMode) state.hp = state.maxHp;
+            updateUI();
+        }
+
+        function setupEnemy() {
+            const e = enemies[state.currentEnemyIndex];
+            state.enemyMaxHp = e.hp;
+            state.enemyHp = e.hp;
+            state.soulMode = (e.name === "Sans" || e.name === "Greater Dog") ? "BLUE" : "RED";
+            soul.className = state.soulMode === "BLUE" ? "blue" : "";
+            
+            moveSelector.innerHTML = '<option value="random">RANDOM</option>';
+            e.attacks.forEach(atk => {
+                const opt = document.createElement('option');
+                opt.value = atk;
+                opt.innerText = atk.replace(/_/g, ' ').toUpperCase();
+                moveSelector.appendChild(opt);
+            });
+            state.forcedMove = 'random';
+
+            document.getElementById('enemy-visual').innerText = e.emoji;
+            document.getElementById('enemy-name').innerText = e.name;
+            showText("* " + e.name + " appears.\n* (Press Z to start turn)");
+            state.phase = 'START_TURN';
+            updateUI();
+        }
+
+        function startEnemyTurn() {
+            const enemy = enemies[state.currentEnemyIndex];
+            state.phase = 'ENEMY_ATTACK';
+            dialogue.style.display = 'none';
+            soul.style.display = 'block';
+            soulPos = { x: BOX.w/2 - 8, y: BOX.h/2 - 8 };
+            state.velocityY = 0;
+            battleBox.style.transform = 'translateX(-50%) rotate(0deg)';
+            state.boxRotation = 0;
+            
+            const attackType = state.forcedMove === 'random' 
+                ? enemy.attacks[Math.floor(Math.random() * enemy.attacks.length)]
+                : state.forcedMove;
+
+            spawnAttack(attackType);
+
+            setTimeout(() => {
+                if (state.phase === 'ENEMY_ATTACK') {
+                    state.phase = 'MENU';
+                    bullets = [];
+                    clearBullets();
+                    battleBox.style.transform = 'translateX(-50%) rotate(0deg)';
+                    showText("* Your turn! Select an action.");
+                }
+            }, 8000); 
+        }
+
+        function selectAction() {
+            const action = ['FIGHT', 'ACT', 'ITEM', 'MERCY'][state.selectedButton];
+            if (action === 'FIGHT') {
+                startTimingAttack();
+            } else if (action === 'ACT') {
+                showText("* " + enemies[state.currentEnemyIndex].desc);
+                finishAction();
+            } else if (action === 'ITEM') {
+                state.hp = Math.min(state.maxHp, state.hp + 10);
+                showText("* You ate a Donut. Restored 10 HP.");
+                finishAction();
+            } else if (action === 'MERCY') {
+                showText("* You spared them.");
+                finishAction();
+            }
+        }
+
+        function startTimingAttack() {
+            state.phase = 'TIMING';
+            state.timingActive = true;
+            state.timingPos = 0;
+            state.timingDir = 1;
+            timingBox.style.display = 'block';
+            dialogue.style.display = 'none';
+        }
+
+        function resolveTimingAttack() {
+            state.timingActive = false;
+            timingBox.style.display = 'none';
+            dialogue.style.display = 'block';
+            
+            const center = 200; 
+            const diff = Math.abs(state.timingPos - center);
+            let damage = 0;
+            
+            if (diff < 25) damage = 25;
+            else if (diff < 80) damage = 10;
+            else damage = 5;
+
+            if (enemies[state.currentEnemyIndex].name === "Sans" && diff >= 25) {
+                showText("* Miss! Sans dodged.");
+            } else {
+                state.enemyHp -= damage;
+                showText("* You dealt " + damage + " damage!");
+                shakeEnemy();
+            }
+            finishAction();
+        }
+
+        function finishAction() {
+            updateUI();
+            setTimeout(() => {
+                state.phase = 'AFTER_ATTACK';
+                if (state.enemyHp <= 0) {
+                    nextEnemy();
+                } else {
+                    showText("* Next turn begins.\n* (Press Z)");
+                }
+            }, 1200);
+        }
+
+        function adminKill() {
+            state.enemyHp = 0;
+            updateUI();
+            if (state.phase === 'MENU' || state.phase === 'START_TURN' || state.phase === 'AFTER_ATTACK') {
+                nextEnemy();
+            }
+        }
+
+        function shakeEnemy() {
+            const el = document.getElementById('enemy-container');
+            el.style.animation = 'shake 0.3s';
+            setTimeout(() => el.style.animation = '', 300);
+        }
+
+        function nextEnemy() {
+            state.currentEnemyIndex++;
+            if (state.currentEnemyIndex >= enemies.length) {
+                showText("* Victory! You win.");
+                state.phase = 'FINISHED';
+            } else {
+                setupEnemy();
+            }
+        }
+
+        function showText(msg) {
+            dialogue.innerText = msg;
+            dialogue.style.display = 'block';
+            soul.style.display = 'none';
+            timingBox.style.display = 'none';
+        }
+
+        function updateUI() {
+            const buttons = document.querySelectorAll('.ui-button');
+            buttons.forEach((btn, i) => {
+                btn.classList.toggle('active', i === state.selectedButton && state.phase === 'MENU');
+            });
+            document.getElementById('hp-bar-fill').style.width = (state.hp / state.maxHp * 100) + '%';
+            document.getElementById('hp-text').innerText = state.hp + '/' + state.maxHp;
+            document.getElementById('enemy-hp-fill').style.width = Math.max(0, (state.enemyHp / state.enemyMaxHp * 100)) + '%';
+        }
+
+        function spawnAttack(type) {
+            const interval = setInterval(() => {
+                if (state.phase !== 'ENEMY_ATTACK') { clearInterval(interval); return; }
+
+                switch(type) {
+                    case 'hop_attack':
+                        // FROG SUPER JUMP
+                        createBullet(Math.random() * BOX.w, BOX.h, 0, -12, 30, 30, '🐸', { bounce: true });
+                        break;
+                    case 'fly_swarm':
+                        createBullet(-20, Math.random() * BOX.h, 3, 0, 15, 15, '🐜');
+                        break;
+
+                    case 'butterfly_circle':
+                        // NEW WHIMSUN BULLET HELL
+                        for(let i=0; i<8; i++) {
+                            const ang = (i / 8) * Math.PI * 2;
+                            createBullet(BOX.w/2 + Math.cos(ang)*200, BOX.h/2 + Math.sin(ang)*200, -Math.cos(ang)*1.5, -Math.sin(ang)*1.5, 20, 20, '🦋');
+                        }
+                        break;
+                    case 'falling_tears':
+                        createBullet(Math.random() * BOX.w, -20, 0, 2.5, 15, 15, '💧');
+                        break;
+
+                    case 'carrot_trap':
+                        spawnCarrotTrap();
+                        break;
+                    case 'vegetable_bounce':
+                        createBullet(BOX.w, Math.random() * BOX.h, -3, 0, 25, 25, '🥦', { bounceWall: true });
+                        break;
+
+                    case 'super_slow_bark':
+                        // DOG BARK IS NOW EXTREMELY SLOW
+                        const ultraSlowFreq = 0.003;
+                        createBullet(BOX.w, 70, -1.0, 0, 40, 40, '🐶', { sine: true, frequency: ultraSlowFreq });
+                        break;
+                    case 'dog_leap':
+                        createBullet(Math.random() * BOX.w, 0, 0, 1.5, 50, 50, '🐕', { bounce: true });
+                        break;
+
+                    case 'bone_storm':
+                        // BONE STORM
+                        for(let i=0; i<4; i++) {
+                            const side = Math.random() > 0.5 ? -40 : BOX.w + 10;
+                            const vx = side < 0 ? 2.5 : -2.5;
+                            createBullet(side, BOX.h - 50, vx, 0, 20, 50, '🦴');
+                            createBullet(side, 0, vx, 0, 20, 50, '🦴');
+                        }
+                        break;
+                    case 'rounds_missile':
+                        spawnRoundsMissile();
+                        break;
+                    case 'screen_rotate':
+                        state.boxRotation += 45;
+                        battleBox.style.transform = `translateX(-50%) rotate(${state.boxRotation}deg)`;
+                        break;
+                }
+            }, type === 'screen_rotate' || type === 'rounds_missile' ? 2000 : 700);
+        }
+
+        function spawnCarrotTrap() {
+            const tx = soulPos.x;
+            const el = document.createElement('div');
+            el.className = 'bullet';
+            el.style.left = tx + 'px';
+            el.style.top = (BOX.h - 30) + 'px';
+            el.style.width = '24px';
+            el.style.height = '24px';
+            el.innerText = '🥕';
+            el.style.opacity = '0.3';
+            battleBox.appendChild(el);
+
+            setTimeout(() => {
+                if (!el.parentNode || state.phase !== 'ENEMY_ATTACK') return;
+                el.style.opacity = '1';
+                bullets.push({ el, x: tx, y: BOX.h - 30, vx: 0, vy: -8, w: 24, h: 24 });
+            }, 800);
+        }
+
+        function spawnRoundsMissile() {
+            const side = Math.random() > 0.5 ? -40 : BOX.w + 10;
+            const el = document.createElement('div');
+            el.className = 'bullet';
+            el.style.width = '30px';
+            el.style.height = '30px';
+            el.innerText = '🚀';
+            battleBox.appendChild(el);
+
+            bullets.push({
+                el,
+                x: side,
+                y: Math.random() * BOX.h,
+                vx: side < 0 ? 1 : -1,
+                vy: 0,
+                w: 30,
+                h: 30,
+                isRoundsMissile: true,
+                acceleration: 0.12,
+                maxSpeed: 4.5,
+                steeringStrength: 0.07,
+                rotation: side < 0 ? 0 : Math.PI,
+                smokeTimer: 0
+            });
+        }
+
+        function createBullet(x, y, vx, vy, w, h, char, extra = {}) {
+            const el = document.createElement('div');
+            el.className = 'bullet';
+            el.style.left = x + 'px';
+            el.style.top = y + 'px';
+            el.style.width = w + 'px';
+            el.style.height = h + 'px';
+            el.style.fontSize = (w * 0.9) + 'px';
+            el.innerText = char;
+            battleBox.appendChild(el);
+            bullets.push({ el, x, y, vx, vy, w, h, startTime: Date.now(), ...extra });
+        }
+
+        function clearBullets() {
+            document.querySelectorAll('.bullet, .missile-smoke').forEach(el => el.remove());
+        }
+
+        function takeDamage() {
+            if (state.godMode) return;
+            if (state.invincible || state.phase !== 'ENEMY_ATTACK') return;
+            state.hp = Math.max(0, state.hp - 4); 
+            state.invincible = true;
+            soul.style.opacity = '0.5';
+            updateUI();
+            if (state.hp <= 0) gameOver();
+            setTimeout(() => { state.invincible = false; soul.style.opacity = '1'; }, 800);
+        }
+
+        function gameOver() {
+            state.phase = 'GAMEOVER';
+            showText("STAY DETERMINED...");
+            setTimeout(() => location.reload(), 3000);
+        }
+
+        function gameLoop() {
+            if (state.phase === 'ENEMY_ATTACK') {
+                if (state.soulMode === 'RED') {
+                    if (keys['ArrowUp'] && soulPos.y > 0) soulPos.y -= 3.5;
+                    if (keys['ArrowDown'] && soulPos.y < BOX.h - 16) soulPos.y += 3.5;
+                } else {
+                    if (keys['ArrowUp'] && !state.isJumping) {
+                        state.velocityY = JUMP_STRENGTH;
+                        state.isJumping = true;
+                    }
+                    state.velocityY += GRAVITY;
+                    soulPos.y += state.velocityY;
+                    if (soulPos.y >= BOX.h - 16) {
+                        soulPos.y = BOX.h - 16;
+                        state.velocityY = 0;
+                        state.isJumping = false;
+                    }
+                }
+
+                if (keys['ArrowLeft'] && soulPos.x > 0) soulPos.x -= 3.5;
+                if (keys['ArrowRight'] && soulPos.x < BOX.w - 16) soulPos.x += 3.5;
+
+                soul.style.left = soulPos.x + 'px';
+                soul.style.top = soulPos.y + 'px';
+
+                for (let i = bullets.length - 1; i >= 0; i--) {
+                    const b = bullets[i];
+                    
+                    if (b.isRoundsMissile) {
+                        const dx = soulPos.x - b.x;
+                        const dy = soulPos.y - b.y;
+                        const angleToTarget = Math.atan2(dy, dx);
+                        let angleDiff = angleToTarget - b.rotation;
+                        while (angleDiff < -Math.PI) angleDiff += Math.PI * 2;
+                        while (angleDiff > Math.PI) angleDiff -= Math.PI * 2;
+                        b.rotation += angleDiff * b.steeringStrength;
+                        b.vx += Math.cos(b.rotation) * b.acceleration;
+                        b.vy += Math.sin(b.rotation) * b.acceleration;
+                        b.vx *= 0.98; b.vy *= 0.98;
+                        const speed = Math.sqrt(b.vx*b.vx + b.vy*b.vy);
+                        if (speed > b.maxSpeed) {
+                            b.vx = (b.vx / speed) * b.maxSpeed;
+                            b.vy = (b.vy / speed) * b.maxSpeed;
+                        }
+                        b.el.style.transform = `rotate(${b.rotation}rad)`;
+
+                        // Missile Smoke
+                        b.smokeTimer++;
+                        if (b.smokeTimer % 5 === 0) {
+                            const smoke = document.createElement('div');
+                            smoke.className = 'missile-smoke';
+                            smoke.style.left = b.x + 12 + 'px';
+                            smoke.style.top = b.y + 12 + 'px';
+                            battleBox.appendChild(smoke);
+                            setTimeout(() => {
+                                smoke.style.opacity = '0';
+                                setTimeout(() => smoke.remove(), 500);
+                            }, 300);
+                        }
+                    }
+
+                    if (b.sine) {
+                        const elapsed = (Date.now() - b.startTime);
+                        b.y = 70 + Math.sin(elapsed * b.frequency) * 40;
+                    }
+
+                    if (b.bounce) {
+                        if (b.y >= BOX.h - b.h && b.vy > 0) b.vy = -Math.abs(b.vy) * 0.7;
+                        b.vy += 0.2; 
+                    }
+
+                    if (b.bounceWall) {
+                        if (b.x <= 0 || b.x >= BOX.w - b.w) b.vx *= -1;
+                        if (b.y <= 0 || b.y >= BOX.h - b.h) b.vy *= -1;
+                    }
+
+                    b.x += b.vx;
+                    b.y += b.vy;
+                    b.el.style.left = b.x + 'px';
+                    b.el.style.top = b.y + 'px';
+
+                    if (soulPos.x < b.x + b.w && soulPos.x + 16 > b.x && soulPos.y < b.y + b.h && soulPos.y + 16 > b.y) {
+                        takeDamage();
+                        if (b.isRoundsMissile) {
+                            b.el.remove();
+                            bullets.splice(i, 1);
+                            continue;
+                        }
+                    }
+
+                    if (b.x < -400 || b.x > BOX.w + 400 || b.y < -400 || b.y > BOX.h + 400) {
+                        b.el.remove();
+                        bullets.splice(i, 1);
+                    }
+                }
+            } else if (state.phase === 'TIMING') {
+                state.timingPos += (7 * state.timingDir);
+                if (state.timingPos >= 390 || state.timingPos <= 0) state.timingDir *= -1;
+                timingSlider.style.left = state.timingPos + 'px';
+            }
+            requestAnimationFrame(gameLoop);
+        }
+
+        window.onload = init;
+    </script>
+</body>
+</html>
